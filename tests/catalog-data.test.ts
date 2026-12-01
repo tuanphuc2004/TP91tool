@@ -1,32 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isAdminUser } from "@/lib/supabase/auth";
 import { getItemBySlug, getPublishedItems } from "@/lib/data/catalog";
 
-describe("isAdminUser", () => {
-  it("rejects null or users with admin only in user_metadata", () => {
-    expect(isAdminUser(null)).toBe(false);
-    expect(
-      isAdminUser({
-        id: "u1",
-        app_metadata: {},
-        user_metadata: { role: "admin" },
-      } as never)
-    ).toBe(false);
-  });
-
-  it("accepts user with role=admin in app_metadata", () => {
-    expect(
-      isAdminUser({
-        id: "u2",
-        app_metadata: { role: "admin" },
-        user_metadata: {},
-      } as never)
-    ).toBe(true);
-  });
-});
-
 describe("getPublishedItems & getItemBySlug (seed fallback)", () => {
-  it("returns seeded items when Supabase is not configured", async () => {
+  it("returns seeded items when Appwrite is not configured", async () => {
     const all = await getPublishedItems();
     expect(all.length).toBeGreaterThanOrEqual(8);
 

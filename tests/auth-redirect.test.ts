@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeRedirectPath } from "@/lib/supabase/auth";
+import { safeRedirectPath } from "@/lib/auth";
 
 describe("safeRedirectPath", () => {
   it("allows safe internal relative paths", () => {

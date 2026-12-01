@@ -3,17 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { AppwriteException, Query, Storage, Users } from "node-appwrite";
+import { InputFile } from "node-appwrite/file";
+import { signOutAction } from "./auth";
 import { getCurrentAdminActor } from "@/lib/data/catalog";
 import {
   canManageTargetAdmin,
   hasAdminPermission,
   isSuperAdminEmail,
-} from "@/lib/supabase/auth";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import {
-  createServerSupabaseClient,
-  createServiceRoleSupabaseClient,
-} from "@/lib/supabase/server";
+} from "@/lib/auth";
+import { BANNER_BUCKET_ID, DATABASE_ID, getAppwriteEnv, isAppwriteConfigured } from "@/lib/appwrite/env";
+import { createAdminClient, getTables } from "@/lib/appwrite/server";
+import type { AdminRow } from "@/lib/appwrite/authorization";
 import type { AdminPermission } from "@/lib/types";
 import {
   adminUpsertSubAdminSchema,
@@ -23,14 +24,9 @@ import {
 } from "@/lib/validators";
 
 async function requirePermission(permission: AdminPermission | "manage_admins") {
-  if (!isSupabaseConfigured()) {
-    return { ok: false as const, error: "Chưa cấu hình biến môi trường Supabase." };
+  if (!isAppwriteConfigured()) {
+    return { ok: false as const, error: "Chưa cấu hình biến môi trường Appwrite." };
   }
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) {
-    return { ok: false as const, error: "Không thể khởi tạo Supabase server client." };
-  }
-
   const actor = await getCurrentAdminActor();
   if (!actor) {
     return { ok: false as const, error: "Bạn không có quyền quản trị hệ thống." };
@@ -50,7 +46,7 @@ async function requirePermission(permission: AdminPermission | "manage_admins") 
     };
   }
 
-  return { ok: true as const, supabase, actor };
+  return { ok: true as const, tables: getTables(), actor };
 }
 
 export async function adminUpsertItemAction(
@@ -85,36 +81,23 @@ export async function adminUpsertItemAction(
     published: parsed.data.published,
   };
 
-  if (parsed.data.id) {
-    const { error } = await auth.supabase
-      .from("catalog_items")
-      .update(payload)
-      .eq("id", parsed.data.id);
-
-    if (error) {
-      console.error("Admin update item failed:", error.message);
-      if (error.message.includes("compatible_platforms")) {
-        return {
-          ok: false,
-          error:
-            "Cơ sở dữ liệu chưa chạy migration 002_taxonomy_and_admin_rbac.sql (thiếu cột compatible_platforms).",
-        };
-      }
-      return { ok: false, error: "Không thể cập nhật mục này (kiểm tra trùng slug hoặc quyền RLS)." };
+  const now = new Date().toISOString();
+  const target = { databaseId: DATABASE_ID, tableId: "catalog_items" };
+  try {
+    if (parsed.data.id) {
+      await auth.tables.updateRow({ ...target, rowId: parsed.data.id, data: { ...payload, updated_at: now } });
+    } else {
+      await auth.tables.createRow({
+        ...target, rowId: crypto.randomUUID(),
+        data: { ...payload, downloads_count: 0, created_at: now, updated_at: now },
+      });
     }
-  } else {
-    const { error } = await auth.supabase.from("catalog_items").insert(payload);
-    if (error) {
-      console.error("Admin insert item failed:", error.message);
-      if (error.message.includes("compatible_platforms")) {
-        return {
-          ok: false,
-          error:
-            "Cơ sở dữ liệu chưa chạy migration 002_taxonomy_and_admin_rbac.sql (thiếu cột compatible_platforms).",
-        };
-      }
-      return { ok: false, error: "Không thể tạo mới mục này (kiểm tra trùng slug hoặc quyền RLS)." };
+  } catch (error) {
+    if (error instanceof AppwriteException && error.code === 409) {
+      return { ok: false, error: "Slug này đã được sử dụng." };
     }
+    console.error("Admin save item failed", error);
+    return { ok: false, error: "Không thể lưu mục này." };
   }
 
   revalidatePath("/");
@@ -135,9 +118,10 @@ export async function adminDeleteItemAction(
     return { ok: false, error: "ID không hợp lệ." };
   }
 
-  const { error } = await auth.supabase.from("catalog_items").delete().eq("id", id);
-  if (error) {
-    console.error("Admin delete item failed:", error.message);
+  try {
+    await auth.tables.deleteRow({ databaseId: DATABASE_ID, tableId: "catalog_items", rowId: id });
+  } catch (error) {
+    console.error("Admin delete item failed", error);
     return { ok: false, error: "Không thể xóa mục này." };
   }
 
@@ -163,13 +147,12 @@ export async function adminUpdateOrderStatusAction(
     return { ok: false, error: "Trạng thái đơn không hợp lệ." };
   }
 
-  const { error } = await auth.supabase
-    .from("orders")
-    .update({ status: parsedStatus.data })
-    .eq("id", id);
-
-  if (error) {
-    console.error("Update order status failed:", error.message);
+  try {
+    await auth.tables.updateRow({
+      databaseId: DATABASE_ID, tableId: "orders", rowId: id, data: { status: parsedStatus.data },
+    });
+  } catch (error) {
+    console.error("Update order status failed", error);
     return { ok: false, error: "Không thể cập nhật trạng thái đơn." };
   }
 
@@ -192,13 +175,12 @@ export async function adminUpdateRequestStatusAction(
     return { ok: false, error: "Trạng thái yêu cầu không hợp lệ." };
   }
 
-  const { error } = await auth.supabase
-    .from("project_requests")
-    .update({ status: parsedStatus.data })
-    .eq("id", id);
-
-  if (error) {
-    console.error("Update request status failed:", error.message);
+  try {
+    await auth.tables.updateRow({
+      databaseId: DATABASE_ID, tableId: "project_requests", rowId: id, data: { status: parsedStatus.data },
+    });
+  } catch (error) {
+    console.error("Update request status failed", error);
     return { ok: false, error: "Không thể cập nhật trạng thái yêu cầu." };
   }
 
@@ -227,108 +209,54 @@ export async function adminUpsertSubAdminAction(
     };
   }
 
-  const serviceClient = createServiceRoleSupabaseClient();
-  let createdUserId: string | null = null;
-  let notice: string | undefined;
-
-  if (parsed.data.id) {
-    const { data: existing, error: fetchError } = await auth.supabase
-      .from("admin_accounts")
-      .select("id, email, role")
-      .eq("id", parsed.data.id)
-      .maybeSingle();
-
-    if (fetchError || !existing) {
-      return { ok: false, error: "Không tìm thấy tài khoản admin cần cập nhật." };
-    }
-    if (isSuperAdminEmail(String(existing.email)) || existing.role === "super_admin") {
-      return {
-        ok: false,
-        error: "Tài khoản Super Admin cao nhất được bảo vệ, không thể sửa đổi.",
-      };
+  const { id, email, displayName, permissions, isActive, password } = parsed.data;
+  const target = { databaseId: DATABASE_ID, tableId: "admin_accounts" };
+  const now = new Date().toISOString();
+  const changes = { display_name: displayName || null, permissions, is_active: isActive, updated_at: now };
+  try {
+    const existing = id
+      ? await auth.tables.getRow<AdminRow>({ ...target, rowId: id })
+      : (await auth.tables.listRows<AdminRow>({
+          ...target, queries: [Query.equal("email", email), Query.limit(1)],
+        })).rows[0];
+    if (existing && (isSuperAdminEmail(existing.email) || existing.role === "super_admin")) {
+      return { ok: false, error: "Không thể sửa tài khoản Super Admin cao nhất." };
     }
 
-    const { error: updateError } = await auth.supabase
-      .from("admin_accounts")
-      .update({
-        display_name: parsed.data.displayName || null,
-        permissions: parsed.data.permissions,
-        is_active: parsed.data.isActive,
-      })
-      .eq("id", parsed.data.id);
-
-    if (updateError) {
-      console.error("Update sub-admin failed:", updateError.message);
-      return { ok: false, error: "Không thể cập nhật quyền admin." };
-    }
-
-    revalidatePath("/admin");
-    return { ok: true };
-  }
-
-  if (parsed.data.password) {
-    if (!serviceClient) {
-      return {
-        ok: false,
-        error:
-          "Server chưa gắn SUPABASE_SERVICE_ROLE_KEY nên chưa thể tạo mật khẩu trực tiếp. Bạn có thể bỏ trống ô mật khẩu để cấp quyền cho email đã đăng ký qua /login.",
-      };
-    }
-
-    const { data: created, error: createUserError } = await serviceClient.auth.admin.createUser({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      email_confirm: true,
-      app_metadata: { role: "admin" },
-      user_metadata: parsed.data.displayName
-        ? { display_name: parsed.data.displayName }
-        : undefined,
-    });
-
-    if (createUserError) {
-      const msg = createUserError.message.toLowerCase();
-      if (msg.includes("already") || msg.includes("exists") || msg.includes("registered")) {
-        notice =
-          "Email này đã tồn tại tài khoản đăng nhập trước đó nên giữ nguyên mật khẩu cũ và đã cập nhật quyền Admin.";
-      } else {
-        console.error("Create sub-admin auth user failed:", createUserError.message);
-        return {
-          ok: false,
-          error: `Không thể tạo tài khoản đăng nhập: ${createUserError.message}`,
-        };
+    let newUserId: string | null = null;
+    let notice: string | undefined;
+    if (!id && password && !existing?.user_id) {
+      const users = new Users(createAdminClient());
+      try {
+        const user = await users.create({ userId: crypto.randomUUID(), email, password, name: displayName || undefined });
+        newUserId = user.$id;
+        notice = "Đã tạo tài khoản đăng nhập mới và cấp quyền Admin.";
+      } catch (error) {
+        if (!(error instanceof AppwriteException) || error.code !== 409) throw error;
+        notice = "Đã cấp quyền cho email có sẵn. Tài khoản cần xác minh email trước khi dùng quyền Admin.";
       }
-    } else if (created.user) {
-      createdUserId = created.user.id;
-      notice = `Đã tạo tài khoản Admin mới cho ${parsed.data.email}.`;
     }
-  } else {
-    notice = `Đã cấp quyền Admin cho ${parsed.data.email} (đăng nhập bằng tài khoản đã đăng ký tại /login).`;
+
+    if (existing) {
+      await auth.tables.updateRow({
+        ...target, rowId: existing.$id,
+        data: { ...changes, ...(newUserId ? { user_id: newUserId } : {}) },
+      });
+    } else {
+      await auth.tables.createRow({
+        ...target, rowId: crypto.randomUUID(),
+        data: {
+          ...changes, email, role: "admin", user_id: newUserId,
+          created_by: auth.actor.email, created_at: now,
+        },
+      });
+    }
+    revalidatePath("/admin");
+    return { ok: true, notice };
+  } catch (error) {
+    console.error("Appwrite admin account update failed", error);
+    return { ok: false, error: "Không thể lưu phân quyền Admin." };
   }
-
-  const { error: upsertError } = await auth.supabase.from("admin_accounts").upsert(
-    {
-      email: parsed.data.email,
-      display_name: parsed.data.displayName || null,
-      role: "admin",
-      permissions: parsed.data.permissions,
-      is_active: parsed.data.isActive,
-      created_by: auth.actor.email,
-      ...(createdUserId ? { user_id: createdUserId } : {}),
-    },
-    { onConflict: "email" }
-  );
-
-  if (upsertError) {
-    console.error("Upsert admin_accounts failed:", upsertError.message);
-    return {
-      ok: false,
-      error:
-        "Không thể lưu phân quyền Admin (kiểm tra đã chạy migration 002_taxonomy_and_admin_rbac.sql chưa).",
-    };
-  }
-
-  revalidatePath("/admin");
-  return { ok: true, notice };
 }
 
 export async function adminDeleteSubAdminAction(
@@ -336,48 +264,21 @@ export async function adminDeleteSubAdminAction(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const auth = await requirePermission("manage_admins");
   if (!auth.ok) return { ok: false, error: auth.error };
-
   if (!z.string().uuid().safeParse(id).success) {
     return { ok: false, error: "ID tài khoản không hợp lệ." };
   }
 
-  const { data: target, error: fetchError } = await auth.supabase
-    .from("admin_accounts")
-    .select("id, user_id, email, role")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (fetchError || !target) {
-    return { ok: false, error: "Không tìm thấy tài khoản admin cần xóa." };
-  }
-
-  if (
-    !canManageTargetAdmin(auth.actor.email, String(target.email)) ||
-    target.role === "super_admin"
-  ) {
-    return {
-      ok: false,
-      error: "Không thể xóa tài khoản Super Admin cao nhất.",
-    };
-  }
-
-  const { error: deleteError } = await auth.supabase
-    .from("admin_accounts")
-    .delete()
-    .eq("id", id);
-
-  if (deleteError) {
-    console.error("Delete sub-admin failed:", deleteError.message);
+  const target = { databaseId: DATABASE_ID, tableId: "admin_accounts", rowId: id };
+  try {
+    const record = await auth.tables.getRow<AdminRow>(target);
+    if (record.role === "super_admin" || !canManageTargetAdmin(auth.actor.email, record.email)) {
+      return { ok: false, error: "Không thể xóa tài khoản Super Admin cao nhất." };
+    }
+    await auth.tables.deleteRow(target);
+  } catch (error) {
+    console.error("Appwrite admin account deletion failed", error);
     return { ok: false, error: "Không thể xóa tài khoản admin này." };
   }
-
-  const serviceClient = createServiceRoleSupabaseClient();
-  if (serviceClient && target.user_id) {
-    await serviceClient.auth.admin
-      .updateUserById(String(target.user_id), { app_metadata: { role: null } })
-      .catch(() => null);
-  }
-
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -422,37 +323,24 @@ export async function adminUploadBannerAction(
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
   const safeBase = rawSlug || "banner";
-  const path = `banners/${Date.now()}-${safeBase}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-
-  const storageClient = createServiceRoleSupabaseClient() ?? auth.supabase;
-  const buffer = await file.arrayBuffer();
-
-  const { error: uploadError } = await storageClient.storage
-    .from("catalog-banners")
-    .upload(path, buffer, {
-      contentType: file.type,
-      upsert: true,
+  const fileId = crypto.randomUUID();
+  try {
+    await new Storage(createAdminClient()).createFile({
+      bucketId: BANNER_BUCKET_ID,
+      fileId,
+      file: InputFile.fromBuffer(Buffer.from(await file.arrayBuffer()), `${safeBase}.${ext}`),
     });
-
-  if (uploadError) {
-    console.error("Upload banner failed:", uploadError.message);
-    return {
-      ok: false,
-      error: `Không thể tải ảnh lên Supabase Storage: ${uploadError.message}`,
-    };
+    const { endpoint, project } = getAppwriteEnv();
+    const url = new URL(`${endpoint}/storage/buckets/${BANNER_BUCKET_ID}/files/${fileId}/view`);
+    url.searchParams.set("project", project);
+    return { ok: true, url: url.toString() };
+  } catch (error) {
+    console.error("Appwrite banner upload failed", error);
+    return { ok: false, error: "Không thể tải ảnh lên Appwrite Storage." };
   }
-
-  const {
-    data: { publicUrl },
-  } = storageClient.storage.from("catalog-banners").getPublicUrl(path);
-
-  return { ok: true, url: publicUrl };
 }
 
 export async function adminSignOutAction(): Promise<void> {
-  const supabase = await createServerSupabaseClient();
-  if (supabase) {
-    await supabase.auth.signOut();
-  }
+  await signOutAction();
   redirect("/");
 }

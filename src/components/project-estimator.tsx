@@ -10,18 +10,21 @@ import type { ServicePackage } from "@/lib/types";
 import { estimateProjectScope } from "@/lib/validators";
 import { cn } from "@/lib/utils";
 
-interface ProjectEstimatorProps {
-  onApplyEstimate?: (selection: {
-    servicePackage: ServicePackage;
-    selectedFeatures: string[];
-    budgetRange: string;
-    estimatedDays: number;
-  }) => void;
+export interface ProjectEstimateSelection {
+  servicePackage: ServicePackage;
+  selectedFeatures: string[];
+  budgetRange: string;
+  estimatedDays: number;
 }
 
-export function ProjectEstimator({ onApplyEstimate }: ProjectEstimatorProps) {
-  const [pkg, setPkg] = useState<ServicePackage>("ecommerce");
-  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(["database", "seo"]);
+interface ProjectEstimatorProps {
+  initialSelection?: ProjectEstimateSelection;
+  onApplyEstimate?: (selection: ProjectEstimateSelection) => void;
+}
+
+export function ProjectEstimator({ initialSelection, onApplyEstimate }: ProjectEstimatorProps) {
+  const [pkg, setPkg] = useState<ServicePackage>(initialSelection?.servicePackage ?? "ecommerce");
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(initialSelection?.selectedFeatures ?? ["database", "seo"]);
 
   const estimate = useMemo(
     () => estimateProjectScope(pkg, selectedFeatures),
@@ -46,6 +49,7 @@ export function ProjectEstimator({ onApplyEstimate }: ProjectEstimatorProps) {
                 <button
                   key={item.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setPkg(item.id)}
                   className={cn(
                     "flex flex-col items-start rounded-xl border p-3.5 text-left transition-all cursor-pointer",
@@ -73,9 +77,10 @@ export function ProjectEstimator({ onApplyEstimate }: ProjectEstimatorProps) {
                 <button
                   key={feat.id}
                   type="button"
+                  aria-pressed={checked}
                   onClick={() => toggleFeature(feat.id)}
                   className={cn(
-                    "flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors cursor-pointer",
+                    "flex items-center justify-between gap-2 min-h-11 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer",
                     checked
                       ? "border-primary bg-accent/60 text-foreground font-medium"
                       : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -163,7 +168,11 @@ export function ProjectEstimator({ onApplyEstimate }: ProjectEstimatorProps) {
             </Button>
           ) : (
             <Button asChild className="w-full active:scale-[0.97]">
-              <Link href="/services#request-form">
+              <Link href={{
+                pathname: "/services",
+                query: { package: pkg, features: selectedFeatures.join(",") },
+                hash: "request-form",
+              }}>
                 Đặt làm Web theo cấu hình này
                 <ArrowRight className="size-4" />
               </Link>

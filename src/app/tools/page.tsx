@@ -59,7 +59,7 @@ export default function ToolsPage() {
                 Cần tích hợp bộ xử lý ảnh hoặc tool tương tự vào website của bạn?
               </h2>
               <p className="text-sm text-muted-foreground">
-                Tôi nhận thiết kế web & tool tiện ích chạy tối ưu trên hạ tầng miễn phí Vercel + Supabase.
+                Tôi nhận thiết kế web & tool tiện ích chạy tối ưu trên hạ tầng miễn phí Vercel + Appwrite.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">

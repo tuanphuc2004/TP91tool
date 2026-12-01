@@ -59,7 +59,7 @@ export function ItemFormDialog({ open, onOpenChange, editingItem }: ItemFormDial
     editingItem?.compatible_platforms ?? (initialKind === "skill" || initialKind === "plugin" ? ["all"] : [])
   );
   const [techStackText, setTechStackText] = useState(
-    editingItem?.tech_stack.join(", ") ?? "Next.js 16, Tailwind v4, Supabase"
+    editingItem?.tech_stack.join(", ") ?? "Next.js 16, Tailwind v4, Appwrite"
   );
   const [featuresText, setFeaturesText] = useState(editingItem?.features.join("\n") ?? "");
   const [demoUrl, setDemoUrl] = useState(editingItem?.demo_url ?? "");
@@ -199,7 +199,7 @@ export function ItemFormDialog({ open, onOpenChange, editingItem }: ItemFormDial
             {editingItem ? `Chỉnh sửa: ${editingItem.title}` : "Thêm Dự án / Tool / Skill mới"}
           </DialogTitle>
           <DialogDescription>
-            Điền thông tin theo 3 phần rõ ràng bên dưới. Nhấn lưu để đồng bộ ngay lên Supabase.
+            Điền thông tin theo 3 phần rõ ràng bên dưới. Nhấn lưu để đồng bộ ngay lên Appwrite.
           </DialogDescription>
         </DialogHeader>
 

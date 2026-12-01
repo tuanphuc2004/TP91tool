@@ -15,26 +15,26 @@ import {
   getOrdersForAdmin,
   getProjectRequestsForAdmin,
 } from "@/lib/data/catalog";
-import { hasAdminPermission } from "@/lib/supabase/auth";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { hasAdminPermission } from "@/lib/auth";
+import { isAppwriteConfigured } from "@/lib/appwrite/env";
+import { getCurrentUser } from "@/lib/appwrite/server";
 
 export const metadata: Metadata = {
   title: "Admin Dashboard",
 };
 
 async function AdminContent() {
-  if (!isSupabaseConfigured()) {
+  if (!isAppwriteConfigured()) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
         <Alert>
-          <AlertTitle>Cần liên kết Supabase Free để kích hoạt Admin</AlertTitle>
+          <AlertTitle>Cần liên kết Appwrite Free để kích hoạt Admin</AlertTitle>
           <AlertDescription className="mt-2 space-y-2 text-xs leading-relaxed">
             <p>
-              Hiện web đang hiển thị dữ liệu seed mẫu vì chưa có <code>NEXT_PUBLIC_SUPABASE_URL</code> và <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>.
+              Hiện web đang hiển thị dữ liệu seed mẫu vì chưa cấu hình thông tin kết nối Appwrite.
             </p>
             <p>
-              Hãy tạo project Supabase miễn phí, chạy các file migration trong <code>supabase/migrations/</code> và thêm biến môi trường trên Vercel để bật quản trị CRUD.
+              Hãy tạo project Appwrite miễn phí, khởi tạo các bảng dữ liệu và thêm biến môi trường trên Vercel để bật quản trị CRUD.
             </p>
           </AlertDescription>
         </Alert>
@@ -45,14 +45,7 @@ async function AdminContent() {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) {
-    redirect("/login?next=/admin");
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login?next=/admin");
@@ -74,8 +67,6 @@ async function AdminContent() {
       : Promise.resolve({ accounts: [], migrationReady: true }),
   ]);
 
-  const hasServiceRoleKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-
   return (
     <AdminDashboard
       actor={actor}
@@ -84,7 +75,6 @@ async function AdminContent() {
       requests={requests}
       adminAccounts={adminTeam.accounts}
       adminMigrationReady={adminTeam.migrationReady}
-      hasServiceRoleKey={hasServiceRoleKey}
     />
   );
 }

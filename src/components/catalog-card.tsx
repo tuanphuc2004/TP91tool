@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Download, Layers, Puzzle, Sparkles, Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { formatPlatformLabels } from "@/lib/catalog-taxonomy";
 import { formatVnd } from "@/lib/order-helper";
 import type { CatalogItem, CatalogKind } from "@/lib/types";
@@ -55,18 +54,20 @@ export function CatalogCard({ item, showInstallBar = false }: CatalogCardProps) 
     item.price_vnd === 0 || item.kind === "skill" || item.kind === "plugin";
 
   return (
-    <article className="stagger-card group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
+    <article className="stagger-card flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-colors duration-200 hover:border-primary/40 focus-within:border-primary/50">
       <Link
         href={`/items/${item.slug}`}
+        tabIndex={-1}
+        aria-hidden
         className="relative block aspect-video w-full overflow-hidden border-b border-border bg-muted/40"
       >
         <Image
           src={coverSrc}
-          alt={item.title}
+          alt=""
           fill
           unoptimized={isRemoteCover}
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+          className="object-cover"
         />
         <div className="absolute left-3 top-3">
           <Badge
@@ -79,15 +80,16 @@ export function CatalogCard({ item, showInstallBar = false }: CatalogCardProps) 
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between p-5">
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-4 sm:p-5">
         <div className="space-y-3">
           <div>
             <h3 className="text-lg font-semibold leading-snug text-foreground">
               <Link
                 href={`/items/${item.slug}`}
-                className="transition-colors hover:text-primary"
+                className="group/title flex items-start justify-between gap-2 break-words transition-colors hover:text-primary"
               >
-                {item.title}
+                <span>{item.title}</span>
+                <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover/title:text-primary" aria-hidden />
               </Link>
             </h3>
             <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
@@ -108,14 +110,6 @@ export function CatalogCard({ item, showInstallBar = false }: CatalogCardProps) 
                 {plat}
               </Badge>
             ))}
-            {item.tech_stack.slice(0, 2).map((tech) => (
-              <span
-                key={tech}
-                className="rounded-md bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground"
-              >
-                {tech}
-              </span>
-            ))}
           </div>
 
           {showInstallBar && item.install_command && (
@@ -125,7 +119,7 @@ export function CatalogCard({ item, showInstallBar = false }: CatalogCardProps) 
               </code>
               <CopyCommandButton
                 text={item.install_command}
-                label="Copy"
+                label="Sao chép lệnh"
                 variant="ghost"
                 size="xs"
               />
@@ -133,7 +127,7 @@ export function CatalogCard({ item, showInstallBar = false }: CatalogCardProps) 
           )}
         </div>
 
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
           <div className="space-y-0.5">
             <div
               className={
@@ -142,7 +136,7 @@ export function CatalogCard({ item, showInstallBar = false }: CatalogCardProps) 
                   : "text-base font-semibold tabular-nums text-foreground"
               }
             >
-              {formatVnd(item.price_vnd)}
+              {isFree ? "Miễn phí" : formatVnd(item.price_vnd)}
             </div>
             <div className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
               <Download className="size-3" />
@@ -157,17 +151,11 @@ export function CatalogCard({ item, showInstallBar = false }: CatalogCardProps) 
                 initialCount={downloads}
                 downloadUrl={item.download_url}
                 onCountUpdated={setDownloads}
+                className="min-h-11"
               />
             ) : (
-              <OrderDialog item={item} />
+              <OrderDialog item={item} className="min-h-11" />
             )}
-
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/items/${item.slug}`} aria-label={`Xem chi tiết ${item.title}`}>
-                Chi tiết
-                <ArrowUpRight className="size-3.5" />
-              </Link>
-            </Button>
           </div>
         </div>
       </div>

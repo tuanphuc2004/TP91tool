@@ -6,8 +6,9 @@ import { z } from "zod";
 import { SEED_CATALOG_ITEMS } from "@/lib/data/seed";
 import { buildVerifiedOrderPayload } from "@/lib/order-helper";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createPublicSupabaseClient } from "@/lib/supabase/server";
+import { DATABASE_ID, isAppwriteConfigured } from "@/lib/appwrite/env";
+import { getTables } from "@/lib/appwrite/server";
+import { findPublishedItem } from "@/lib/data/catalog";
 import {
   notifyTelegramNewOrder,
   notifyTelegramProjectRequest,
@@ -46,21 +47,16 @@ export async function submitOrderAction(rawInput: unknown): Promise<
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Dữ liệu đơn hàng không hợp lệ." };
   }
 
-  const configured = isSupabaseConfigured();
+  const configured = isAppwriteConfigured();
   let item: CatalogItem | null = null;
 
   if (configured) {
-    const supabase = createPublicSupabaseClient();
-    if (supabase) {
-      const isUuid = z.string().uuid().safeParse(parsed.data.itemId).success;
-      const baseQuery = supabase.from("catalog_items").select("*").eq("published", true);
-      const { data } = await (isUuid
-        ? baseQuery.eq("id", parsed.data.itemId)
-        : baseQuery.eq("slug", parsed.data.itemId)
-      ).maybeSingle();
-      if (data) {
-        item = data as CatalogItem;
-      }
+    const field = z.string().uuid().safeParse(parsed.data.itemId).success ? "$id" : "slug";
+    try {
+      item = await findPublishedItem(field, parsed.data.itemId);
+    } catch (error) {
+      console.error("Appwrite order item lookup failed", error);
+      return { ok: false, error: "Không thể kết nối máy chủ dữ liệu." };
     }
   } else {
     item =
@@ -93,23 +89,18 @@ export async function submitOrderAction(rawInput: unknown): Promise<
       itemTitle: verified.payload.item_title,
       amountVnd: verified.payload.amount_vnd,
       message:
-        "Đã tạo bản xem trước đơn hàng (Supabase chưa gắn biến môi trường). Bạn có thể nhắn trực tiếp qua Zalo, Telegram hoặc Email bên dưới.",
+        "Đã tạo bản xem trước đơn hàng (Appwrite chưa gắn biến môi trường). Bạn có thể nhắn trực tiếp qua Zalo, Telegram hoặc Email bên dưới.",
     };
   }
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) {
-    return { ok: false, error: "Không thể kết nối máy chủ dữ liệu." };
-  }
-
   const orderId = crypto.randomUUID();
-  const { error } = await supabase.from("orders").insert({
-    id: orderId,
-    ...verified.payload,
-  });
-
-  if (error) {
-    console.error("Insert order failed:", error.message);
+  try {
+    await getTables().createRow({
+      databaseId: DATABASE_ID, tableId: "orders", rowId: orderId,
+      data: { ...verified.payload, status: "pending", created_at: new Date().toISOString() },
+    });
+  } catch (error) {
+    console.error("Insert order failed", error);
     return { ok: false, error: "Không thể lưu đơn hàng lúc này. Vui lòng thử lại hoặc liên hệ trực tiếp." };
   }
 
@@ -143,7 +134,7 @@ export async function trackFreeDownloadAction(slug: string): Promise<
     return { ok: false, error: "Slug sản phẩm không hợp lệ." };
   }
 
-  if (!isSupabaseConfigured()) {
+  if (!isAppwriteConfigured()) {
     const seed = SEED_CATALOG_ITEMS.find(
       (i) => i.slug === slug && i.published && (i.price_vnd === 0 || i.kind === "skill" || i.kind === "plugin")
     );
@@ -155,25 +146,22 @@ export async function trackFreeDownloadAction(slug: string): Promise<
     };
   }
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) {
-    return { ok: false, error: "Không thể kết nối Supabase." };
+  let item: CatalogItem | null;
+  let newCount: number;
+  try {
+    item = await findPublishedItem("slug", slug);
+    if (!item || (item.price_vnd > 0 && item.kind !== "skill" && item.kind !== "plugin")) {
+      return { ok: false, error: "Tài nguyên không khả dụng để tải miễn phí." };
+    }
+    const updated = await getTables().incrementRowColumn({
+      databaseId: DATABASE_ID, tableId: "catalog_items", rowId: item.id,
+      column: "downloads_count", value: 1,
+    });
+    newCount = Number(updated.downloads_count);
+  } catch (error) {
+    console.error("Appwrite download count failed", error);
+    return { ok: false, error: "Không thể ghi nhận lượt tải lúc này." };
   }
-
-  const { data: item } = await supabase
-    .from("catalog_items")
-    .select("download_url, downloads_count, price_vnd, kind")
-    .eq("slug", slug)
-    .eq("published", true)
-    .maybeSingle();
-
-  if (!item || (item.price_vnd > 0 && item.kind !== "skill" && item.kind !== "plugin")) {
-    return { ok: false, error: "Tài nguyên không khả dụng để tải miễn phí." };
-  }
-
-  const { data: newCount } = await supabase.rpc("increment_item_downloads", {
-    target_slug: slug,
-  });
 
   revalidatePath("/skills");
   revalidatePath("/marketplace");
@@ -181,8 +169,8 @@ export async function trackFreeDownloadAction(slug: string): Promise<
 
   return {
     ok: true,
-    downloadUrl: item.download_url ? String(item.download_url) : null,
-    downloadsCount: typeof newCount === "number" ? newCount : Number(item.downloads_count ?? 0) + 1,
+    downloadUrl: item.download_url,
+    downloadsCount: newCount,
   };
 }
 
@@ -208,7 +196,7 @@ export async function submitProjectRequestAction(rawInput: unknown): Promise<
     };
   }
 
-  if (!isSupabaseConfigured()) {
+  if (!isAppwriteConfigured()) {
     const previewRequestId = `REQ-${Date.now().toString().slice(-6)}`;
     await notifyTelegramProjectRequest({
       mode: "preview",
@@ -228,32 +216,30 @@ export async function submitProjectRequestAction(rawInput: unknown): Promise<
       mode: "preview",
       requestId: previewRequestId,
       message:
-        "Đã ghi nhận bản xem trước yêu cầu (chưa gắn env Supabase). Bạn có thể gửi trực tiếp thông tin này qua Zalo, Telegram hoặc Email.",
+        "Đã ghi nhận bản xem trước yêu cầu (chưa gắn env Appwrite). Bạn có thể gửi trực tiếp thông tin này qua Zalo, Telegram hoặc Email.",
     };
   }
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) {
-    return { ok: false, error: "Không thể kết nối máy chủ dữ liệu." };
-  }
-
   const requestId = crypto.randomUUID();
-  const { error } = await supabase.from("project_requests").insert({
-    id: requestId,
-    service_package: parsed.data.servicePackage,
-    customer_name: parsed.data.customerName,
-    contact_channel: parsed.data.contactChannel,
-    customer_contact: parsed.data.customerContact,
-    budget_range: parsed.data.budgetRange,
-    timeline: parsed.data.timeline,
-    selected_features: parsed.data.selectedFeatures,
-    description: parsed.data.description,
-    reference_url: parsed.data.referenceUrl ?? null,
-    status: "new",
-  });
-
-  if (error) {
-    console.error("Insert project_request failed:", error.message);
+  try {
+    await getTables().createRow({
+      databaseId: DATABASE_ID, tableId: "project_requests", rowId: requestId,
+      data: {
+        service_package: parsed.data.servicePackage,
+        customer_name: parsed.data.customerName,
+        contact_channel: parsed.data.contactChannel,
+        customer_contact: parsed.data.customerContact,
+        budget_range: parsed.data.budgetRange,
+        timeline: parsed.data.timeline,
+        selected_features: parsed.data.selectedFeatures,
+        description: parsed.data.description,
+        reference_url: parsed.data.referenceUrl ?? null,
+        status: "new",
+        created_at: new Date().toISOString(),
+      },
+    });
+  } catch (error) {
+    console.error("Insert project request failed", error);
     return { ok: false, error: "Không thể gửi yêu cầu lúc này. Vui lòng liên hệ trực tiếp qua Zalo hoặc Email." };
   }
 

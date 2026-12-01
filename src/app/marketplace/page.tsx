@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { CatalogGridSkeleton } from "@/components/catalog-skeleton";
-import { MarketplaceBrowser } from "@/components/marketplace-browser";
+import { CatalogBrowser } from "@/components/catalog-browser";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getPublishedItems } from "@/lib/data/catalog";
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 async function MarketplaceContent() {
   const items = await getPublishedItems({ kinds: ["project", "tool"] });
-  return <MarketplaceBrowser items={items} />;
+  return <CatalogBrowser items={items} mode="products" />;
 }
 
 export default function MarketplacePage() {

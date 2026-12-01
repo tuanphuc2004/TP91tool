@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CatalogGridSkeleton } from "@/components/catalog-skeleton";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { SkillsBrowser } from "@/components/skills-browser";
+import { CatalogBrowser } from "@/components/catalog-browser";
 import { getPublishedItems } from "@/lib/data/catalog";
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 async function SkillsContent() {
   const items = await getPublishedItems({ kinds: ["skill", "plugin"] });
-  return <SkillsBrowser items={items} />;
+  return <CatalogBrowser items={items} mode="resources" />;
 }
 
 export default function SkillsPage() {

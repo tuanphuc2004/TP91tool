@@ -511,7 +511,86 @@ export function ImageOptimizerTool() {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Settings Panel */}
+      <section aria-label="Thêm ảnh" className="space-y-3 lg:col-span-12">
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label="Khu vực chọn hoặc kéo thả ảnh"
+          onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            if (e.dataTransfer.files?.length) {
+              addFiles(e.dataTransfer.files);
+            }
+          }}
+          className={cn(
+            "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer sm:px-6 sm:py-8",
+            dragging
+              ? "border-primary bg-accent/70"
+              : "border-border bg-card hover:border-primary/50 hover:bg-accent/30"
+          )}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files?.length) {
+                addFiles(e.target.files);
+                e.target.value = "";
+              }
+            }}
+          />
+
+          <div className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
+            <ImagePlus className="size-6" />
+          </div>
+          <p className="mt-3 text-base font-semibold text-foreground">
+            Chọn ảnh hoặc kéo thả vào đây
+          </p>
+          <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
+            PNG, JPG, WebP hoặc GIF, tối đa {MAX_FILES} ảnh/lượt. Bạn cũng có thể dán ảnh từ clipboard.
+          </p>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <Badge variant="outline" className="gap-1 text-xs">
+              <ShieldCheck className="size-3.5 text-primary" />
+              Xử lý trên thiết bị
+            </Badge>
+            <Badge variant="secondary" className="text-xs">
+              Đang chọn: {activePreset.label}
+            </Badge>
+          </div>
+        </div>
+
+        {items.length > 0 && (
+          <a href="#image-results" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline lg:hidden">
+            Xem kết quả xử lý ảnh
+          </a>
+        )}
+
+        {notice && (
+          <Alert>
+            <AlertDescription>{notice}</AlertDescription>
+          </Alert>
+        )}
+
+      </section>
+
       <aside className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -843,80 +922,7 @@ export function ImageOptimizerTool() {
         )}
       </aside>
 
-      {/* Dropzone & Results */}
-      <div className="space-y-5 lg:col-span-7">
-        {/* Dropzone */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label="Khu vực chọn hoặc kéo thả ảnh"
-          onClick={() => fileInputRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            if (e.dataTransfer.files?.length) {
-              addFiles(e.dataTransfer.files);
-            }
-          }}
-          className={cn(
-            "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-all cursor-pointer",
-            dragging
-              ? "border-primary bg-accent/70"
-              : "border-border bg-card hover:border-primary/50 hover:bg-accent/30"
-          )}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files?.length) {
-                addFiles(e.target.files);
-                e.target.value = "";
-              }
-            }}
-          />
-
-          <div className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
-            <ImagePlus className="size-6" />
-          </div>
-          <p className="mt-3 text-base font-semibold text-foreground">
-            Kéo thả ảnh vào đây, bấm để chọn hoặc dán (Ctrl + V)
-          </p>
-          <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
-            Hỗ trợ PNG, JPG, WebP, GIF (tối đa {MAX_FILES} ảnh/lượt). Xử lý trực tiếp bằng Canvas trình duyệt, ảnh không tải lên server.
-          </p>
-
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <Badge variant="outline" className="gap-1 text-xs">
-              <ShieldCheck className="size-3.5 text-primary" />
-              Bảo mật 100% trên máy bạn
-            </Badge>
-            <Badge variant="secondary" className="text-xs">
-              Đang chọn: {activePreset.label}
-            </Badge>
-          </div>
-        </div>
-
-        {notice && (
-          <Alert>
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
-        )}
-
+      <div id="image-results" className="min-w-0 scroll-mt-24 space-y-5 lg:col-span-7">
         {/* Summary Bar */}
         {items.length > 0 && (
           <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">

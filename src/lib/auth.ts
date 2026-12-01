@@ -1,5 +1,4 @@
-import type { User } from "@supabase/supabase-js";
-import type { AdminActor, AdminPermission } from "../types";
+import type { AdminActor, AdminPermission } from "./types";
 
 export const SUPER_ADMIN_EMAIL = "hoangphuc9102004@gmail.com";
 
@@ -9,18 +8,6 @@ export function normalizeEmail(email: string | null | undefined): string {
 
 export function isSuperAdminEmail(email: string | null | undefined): boolean {
   return normalizeEmail(email) === SUPER_ADMIN_EMAIL;
-}
-
-/**
- * Authorization strictly checks app_metadata (server-controlled),
- * never user_metadata (user-editable).
- */
-export function isAdminUser(
-  user: Pick<User, "app_metadata" | "email"> | null | undefined
-): boolean {
-  if (!user) return false;
-  const role = user.app_metadata?.role;
-  return role === "admin" || role === "super_admin" || isSuperAdminEmail(user.email);
 }
 
 export function canManageTargetAdmin(

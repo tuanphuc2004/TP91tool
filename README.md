@@ -1,45 +1,30 @@
 # TP91tool
 
-Website bán dự án web & tool tiện ích, chia sẻ miễn phí AI skill & plugin, kèm dịch vụ nhận làm web có phòng Live Demo tương tác. Thiết kế tối ưu 100% trên hạ tầng miễn phí (**Next.js 16 + Tailwind v4 + shadcn/ui + Supabase Free + Vercel Hobby**).
+Website bán dự án web và công cụ, chia sẻ AI skill và plugin, nhận yêu cầu làm web. Dự án dùng Next.js 16, Tailwind v4, shadcn/ui, Appwrite Cloud và Vercel.
 
-## Tính năng chính
+- **Kho Dự án & Tool** tại `/marketplace` có tìm kiếm, lọc và đặt mua.
+- **Tiện ích Web 0đ** tại `/tools` xử lý ảnh ngay trong trình duyệt.
+- **Kho Skill & Plugin** tại `/skills` cho xem nội dung, sao chép lệnh cài và đếm lượt tải.
+- **Nhận làm Web** tại `/services` cho ước tính phạm vi và gửi yêu cầu.
+- **Admin** tại `/admin` quản lý catalog, đơn mua, yêu cầu làm web và banner theo quyền được cấp.
+- **Telegram** có thể gửi thông báo khi nhận đơn hoặc yêu cầu mới.
 
-- **Kho Dự án & Tool (`/marketplace`)**: Lọc theo loại, mức giá (Miễn phí / Trả phí), tìm kiếm nhanh, đặt mua lưu đơn về Supabase Postgres.
-- **Tiện ích Web 0đ (`/tools`)**: Nén & chỉnh kích thước ảnh (WebP / JPEG / PNG, chuẩn OG Image 1200×630, đóng dấu watermark, tải ZIP) chạy 100% trên trình duyệt.
-- **Kho Skill & Plugin miễn phí (`/skills`)**: Xem nội dung `SKILL.md`, sao chép lệnh cài đặt 1 chạm, đếm lượt tải.
-- **Nhận làm Web & Phòng Live Demo (`/services`)**: 4 demo chạy thật trên trình duyệt (`Mini POS & Export CSV/JSON`, `Landing Builder`, `SKILL.md Inspector`, `Bộ ước tính làm Web`) liên kết trực tiếp với form gửi yêu cầu.
-- **Thông báo Telegram tự động (0đ)**: Gửi tin nhắn về Telegram Bot ngay khi có đơn hàng mới (`/marketplace`) hoặc yêu cầu làm web mới (`/services`) thông qua `TP91_NOTIFY_KEY` (hoặc `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID`).
-- **Quản trị Admin (`/admin`)**: Bảo vệ bằng Supabase Auth + RLS (`app_metadata.role = 'admin'`), CRUD sản phẩm/skill và cập nhật trạng thái đơn mua, yêu cầu làm web.
+## Cài đặt Appwrite
 
----
+1. Tạo project Appwrite Cloud. Thêm Web Platform cho `localhost` và tên miền Vercel chính thức để dùng liên kết xác minh và khôi phục tài khoản.
+2. Dùng khóa thiết lập tạm có các scope `databases.read`, `databases.write`, `tables.read`, `tables.write`, `buckets.read`, `buckets.write`. Đặt các biến `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID` và khóa tạm vào môi trường của lệnh `node scripts/setup-appwrite.mjs`.
+3. Tạo khóa runtime với `rows.read`, `rows.write`, `sessions.write`, `users.write` và `files.write`. Tạo `.env.local` theo `.env.example` và thêm biến tương ứng vào Vercel. Đặt `APP_URL` trên Vercel thành origin production.
+4. Để cấp quyền Super Admin, tạo hoặc nhập tài khoản của chủ dự án trong Appwrite Auth, rồi thêm bản ghi `admin_accounts` có email trùng tài khoản, `user_id` bằng ID tài khoản Auth, `role` là `super_admin` và `is_active` là `true`. Quyền của Admin con được cập nhật từ trang quản trị.
+5. Nếu di chuyển từ Supabase, chạy [truy vấn xuất dữ liệu](scripts/export-supabase.sql) trên nguồn hoặc bản khôi phục cục bộ và lưu kết quả JSON bên ngoài repository. Giải nén bản sao Storage, rồi chạy `node scripts/import-appwrite.mjs <export.json> <thư mục catalog-banners>` bằng khóa di chuyển tạm có thêm `users.read` và `files.read`. Xác minh số lượng bản ghi, ảnh và quyền đăng nhập trước khi chuyển production.
 
-## Hướng dẫn kích hoạt Supabase Free (0đ)
-
-1. Tạo project miễn phí tại [supabase.com](https://supabase.com).
-2. Vào **SQL Editor**, dán và chạy toàn bộ nội dung file `supabase/migrations/001_initial_schema.sql`.
-3. Vào **Authentication → Users → Add user** để tạo tài khoản Admin (email + mật khẩu).
-4. Mở **SQL Editor** và chạy lệnh gán quyền admin vào `raw_app_meta_data` (thay đúng email của bạn):
-
-```sql
-update auth.users
-set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role": "admin"}'::jsonb
-where email = 'hoangphuc9102004@gmail.com';
-```
-
-5. Lấy **Project URL** và **Publishable Key** (hoặc Legacy Anon Key) trong **Project Settings → API**, rồi gắn vào:
-   - Local: tạo file `.env.local` từ `.env.example`.
-   - Production: thêm vào **Vercel → Project → Settings → Environment Variables** rồi **Redeploy**.
-
-## Chạy local & kiểm tra
+## Chạy local và kiểm tra
 
 ```bash
-npm install
+npm ci
 npm run dev
 npx vitest run
 npm run lint
 npm run build
 ```
 
-## Tùy chỉnh thông tin liên hệ
-
-Chỉnh nhanh link Zalo, Telegram, Facebook, Email và bảng cấu hình ước tính tại `src/lib/site-config.ts`.
+Thông tin liên hệ và cấu hình ước tính nằm tại `src/lib/site-config.ts`.

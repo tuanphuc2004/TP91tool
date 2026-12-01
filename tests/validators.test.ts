@@ -158,7 +158,7 @@ describe("estimateProjectScope", () => {
     const result = estimateProjectScope("ecommerce", ["auth", "database", "seo"]);
     expect(result.estimatedDays).toBe(13);
     expect(result.stack).toContain("Next.js App Router");
-    expect(result.stack).toContain("Supabase Free (Postgres + Auth)");
+    expect(result.stack).toContain("Appwrite Cloud (Database + Auth)");
     expect(result.suggestedBudget).toBe("5 - 10 triệu");
   });
 });

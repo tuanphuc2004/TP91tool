@@ -56,7 +56,7 @@ import {
   matchesPlatformFilter,
 } from "@/lib/catalog-taxonomy";
 import { formatVnd } from "@/lib/order-helper";
-import { hasAdminPermission } from "@/lib/supabase/auth";
+import { hasAdminPermission } from "@/lib/auth";
 import type {
   AdminAccountRecord,
   AdminActor,
@@ -78,7 +78,6 @@ interface AdminDashboardProps {
   requests: ProjectRequestRecord[];
   adminAccounts: AdminAccountRecord[];
   adminMigrationReady: boolean;
-  hasServiceRoleKey: boolean;
 }
 
 function PaginationBar({
@@ -139,7 +138,6 @@ export function AdminDashboard({
   requests,
   adminAccounts,
   adminMigrationReady,
-  hasServiceRoleKey,
 }: AdminDashboardProps) {
   const router = useRouter();
   const canCatalog = hasAdminPermission(actor, "catalog");
@@ -838,7 +836,6 @@ export function AdminDashboard({
             <AdminTeamPanel
               accounts={adminAccounts}
               migrationReady={adminMigrationReady}
-              hasServiceRoleKey={hasServiceRoleKey}
             />
           </TabsContent>
         )}
@@ -862,7 +859,7 @@ export function AdminDashboard({
                 <AlertDialogTitle>Xác nhận xóa mục này?</AlertDialogTitle>
                 <AlertDialogDescription>
                   Bạn sắp xóa vĩnh viễn <strong>{deleteTarget?.title}</strong> khỏi cơ sở dữ liệu
-                  Supabase.
+                  Appwrite.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

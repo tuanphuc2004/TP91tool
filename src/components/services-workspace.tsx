@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, CheckCircle2, Loader2, Send } from "lucide-react";
 import { submitProjectRequestAction } from "@/app/actions/public";
-import { ProjectEstimator } from "@/components/project-estimator";
+import { CopyCommandButton } from "@/components/copy-command-button";
+import { ProjectEstimator, type ProjectEstimateSelection } from "@/components/project-estimator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,10 +22,10 @@ import { SITE_CONFIG } from "@/lib/site-config";
 import type { ContactChannel, ServicePackage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function ServicesWorkspace() {
-  const [servicePackage, setServicePackage] = useState<ServicePackage>("ecommerce");
-  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(["database", "seo"]);
-  const [budgetRange, setBudgetRange] = useState<string>(SITE_CONFIG.budgetPresets[1]);
+export function ServicesWorkspace({ initialSelection }: { initialSelection?: ProjectEstimateSelection }) {
+  const [servicePackage, setServicePackage] = useState<ServicePackage>(initialSelection?.servicePackage ?? "ecommerce");
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(initialSelection?.selectedFeatures ?? ["database", "seo"]);
+  const [budgetRange, setBudgetRange] = useState<string>(initialSelection?.budgetRange ?? SITE_CONFIG.budgetPresets[1]);
   const [timeline, setTimeline] = useState<string>(SITE_CONFIG.timelinePresets[1]);
   const [customerName, setCustomerName] = useState("");
   const [contactChannel, setContactChannel] = useState<ContactChannel>("zalo");
@@ -33,22 +34,26 @@ export function ServicesWorkspace() {
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
+  const [appliedNotice, setAppliedNotice] = useState<string | null>(initialSelection ? "Đã điền cấu hình từ bộ ước tính. Bạn có thể chỉnh lại trước khi gửi." : null);
   const [success, setSuccess] = useState<{ requestId: string; message: string } | null>(null);
 
-  function handleApplyEstimate(selection: {
-    servicePackage: ServicePackage;
-    selectedFeatures: string[];
-    budgetRange: string;
-    estimatedDays: number;
-  }) {
+  useEffect(() => {
+    if (!initialSelection && window.location.hash !== "#request-form") return;
+    const form = document.getElementById("request-form");
+    form?.focus({ preventScroll: true });
+    form?.scrollIntoView({ behavior: "instant" });
+  }, [initialSelection]);
+
+  function handleApplyEstimate(selection: ProjectEstimateSelection) {
     setServicePackage(selection.servicePackage);
     setSelectedFeatures(selection.selectedFeatures);
     setBudgetRange(selection.budgetRange);
     setAppliedNotice(
       `Đã điền cấu hình từ bộ ước tính (~${selection.estimatedDays} ngày, mức ${selection.budgetRange}).`
     );
-    document.getElementById("request-form")?.scrollIntoView({ behavior: "smooth" });
+    const form = document.getElementById("request-form");
+    form?.focus({ preventScroll: true });
+    form?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   function toggleFeature(id: string) {
@@ -100,21 +105,22 @@ export function ServicesWorkspace() {
           </p>
         </div>
 
-        <ProjectEstimator onApplyEstimate={handleApplyEstimate} />
+        <ProjectEstimator initialSelection={initialSelection} onApplyEstimate={handleApplyEstimate} />
       </section>
 
       <section
         id="request-form"
-        className="scroll-mt-24 rounded-2xl border border-border bg-card p-6 sm:p-10"
+        tabIndex={-1}
+        className="scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-8"
       >
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-5">
             <Badge variant="secondary">Nhận làm Web theo yêu cầu</Badge>
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">
               Gửi yêu cầu thiết kế & lập trình Web
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Tối ưu hạ tầng 100% miễn phí (Vercel Hobby, Supabase Free, GitHub) để bạn vận hành lâu dài với chi phí 0đ cố định.
+              Tối ưu hạ tầng 100% miễn phí (Vercel Hobby, Appwrite Free, GitHub) để bạn vận hành lâu dài với chi phí 0đ cố định.
             </p>
 
             <div className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-4 text-sm">
@@ -127,7 +133,7 @@ export function ServicesWorkspace() {
                       href={c.href}
                       target={c.channel === "email" ? undefined : "_blank"}
                       rel={c.channel === "email" ? undefined : "noopener noreferrer"}
-                      className="text-primary hover:underline"
+                      className="min-w-0 break-all text-right text-primary hover:underline"
                     >
                       {c.value}
                     </a>
@@ -142,9 +148,10 @@ export function ServicesWorkspace() {
               <div className="space-y-4">
                 <Alert>
                   <CheckCircle2 className="size-4 text-primary" />
-                  <AlertTitle>Mã yêu cầu: {success.requestId}</AlertTitle>
+                  <AlertTitle className="break-all">Mã yêu cầu {success.requestId}</AlertTitle>
                   <AlertDescription className="mt-1">{success.message}</AlertDescription>
                 </Alert>
+                <CopyCommandButton text={success.requestId} label="Sao chép mã" />
                 <Button
                   type="button"
                   variant="outline"
@@ -178,7 +185,7 @@ export function ServicesWorkspace() {
                       value={servicePackage}
                       onValueChange={(v) => setServicePackage(v as ServicePackage)}
                     >
-                      <SelectTrigger id="req-package">
+                      <SelectTrigger id="req-package" className="w-full data-[size=default]:h-11">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -194,7 +201,7 @@ export function ServicesWorkspace() {
                   <div className="space-y-2">
                     <Label htmlFor="req-budget">Ngân sách dự kiến</Label>
                     <Select value={budgetRange} onValueChange={setBudgetRange}>
-                      <SelectTrigger id="req-budget">
+                      <SelectTrigger id="req-budget" className="w-full data-[size=default]:h-11">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -214,6 +221,10 @@ export function ServicesWorkspace() {
                     <Input
                       id="req-name"
                       required
+                      autoComplete="name"
+                      minLength={2}
+                      maxLength={100}
+                      className="h-11"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="Nguyễn Văn A"
@@ -222,7 +233,7 @@ export function ServicesWorkspace() {
                   <div className="space-y-2">
                     <Label htmlFor="req-timeline">Thời gian mong muốn</Label>
                     <Select value={timeline} onValueChange={setTimeline}>
-                      <SelectTrigger id="req-timeline">
+                      <SelectTrigger id="req-timeline" className="w-full data-[size=default]:h-11">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -243,7 +254,7 @@ export function ServicesWorkspace() {
                       value={contactChannel}
                       onValueChange={(v) => setContactChannel(v as ContactChannel)}
                     >
-                      <SelectTrigger id="req-channel">
+                      <SelectTrigger id="req-channel" className="w-full data-[size=default]:h-11">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -259,6 +270,9 @@ export function ServicesWorkspace() {
                     <Input
                       id="req-contact"
                       required
+                      minLength={3}
+                      maxLength={160}
+                      className="h-11"
                       value={customerContact}
                       onChange={(e) => setCustomerContact(e.target.value)}
                       placeholder="0912345678 hoặc email@..."
@@ -267,17 +281,18 @@ export function ServicesWorkspace() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Tính năng mong muốn</Label>
-                  <div className="flex flex-wrap gap-2">
+                  <p id="request-features" className="text-sm font-medium">Tính năng mong muốn</p>
+                  <div role="group" aria-labelledby="request-features" className="flex flex-wrap gap-2">
                     {SITE_CONFIG.estimatorFeatures.map((feat) => {
                       const active = selectedFeatures.includes(feat.id);
                       return (
                         <button
                           key={feat.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleFeature(feat.id)}
                           className={cn(
-                            "rounded-lg border px-3 py-1.5 text-xs transition-colors cursor-pointer",
+                            "min-h-11 rounded-lg border px-3 py-2 text-left text-sm transition-colors cursor-pointer",
                             active
                               ? "border-primary bg-accent text-accent-foreground font-medium"
                               : "border-border bg-background text-muted-foreground hover:text-foreground"
@@ -306,6 +321,8 @@ export function ServicesWorkspace() {
                   <Textarea
                     id="req-desc"
                     required
+                    minLength={15}
+                    maxLength={3000}
                     rows={4}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
@@ -313,7 +330,7 @@ export function ServicesWorkspace() {
                   />
                 </div>
 
-                <Button type="submit" disabled={submitting} className="w-full sm:w-auto active:scale-[0.97]">
+                <Button type="submit" disabled={submitting} className="h-11 w-full sm:w-auto active:scale-[0.97]">
                   {submitting ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />

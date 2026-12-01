@@ -198,7 +198,7 @@ export function OrderDialog({
                 rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Ví dụ: cần hỗ trợ cấu hình Supabase & Vercel..."
+                placeholder="Ví dụ: cần hỗ trợ cấu hình Appwrite & Vercel..."
               />
             </div>
 

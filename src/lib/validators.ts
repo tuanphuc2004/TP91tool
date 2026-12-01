@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { normalizePlatforms } from "./catalog-taxonomy";
 import { SITE_CONFIG } from "./site-config";
-import { isSuperAdminEmail } from "./supabase/auth";
+import { isSuperAdminEmail } from "./auth";
 import type { ScopeEstimateResult, ServicePackage } from "./types";
 
 export const safeHttpUrlSchema = z
@@ -116,8 +116,8 @@ export const adminUpsertSubAdminSchema = z.object({
     .string()
     .optional()
     .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined))
-    .refine((val) => !val || val.length >= 6, {
-      message: "Mật khẩu tạm tối thiểu 6 ký tự",
+    .refine((val) => !val || val.length >= 8 && val.length <= 256, {
+      message: "Mật khẩu tạm cần từ 8 đến 256 ký tự",
     }),
   permissions: z
     .array(adminPermissionSchema)
@@ -158,7 +158,7 @@ export function estimateProjectScope(
 
   const stack = ["Next.js App Router", "Tailwind CSS v4 + shadcn/ui", "Vercel Hobby (Free)"];
   if (selectedFeatures.includes("auth") || selectedFeatures.includes("database")) {
-    stack.push("Supabase Free (Postgres + Auth)");
+    stack.push("Appwrite Cloud (Database + Auth)");
   }
   if (selectedFeatures.includes("motion")) {
     stack.push("Motion (Framer Motion)");

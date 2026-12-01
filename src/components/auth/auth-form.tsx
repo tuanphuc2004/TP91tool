@@ -15,8 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
-import { safeRedirectPath } from "@/lib/supabase/auth";
-import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { safeRedirectPath } from "@/lib/auth";
+import { submitAuthAction } from "@/app/actions/auth";
 import { cn } from "@/lib/utils";
 
 type AuthMode = "login" | "register" | "forgot";
@@ -40,7 +40,10 @@ export function AuthForm({
   const safeNext = safeRedirectPath(nextPath);
 
   function switchMode(nextMode: AuthMode) {
+    if (nextMode === mode) return;
     setMode(nextMode);
+    setPassword("");
+    setConfirmPassword("");
     setError(null);
     setNotice(null);
   }
@@ -50,12 +53,6 @@ export function AuthForm({
     setError(null);
     setNotice(null);
 
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase) {
-      setError("Hệ thống chưa cấu hình biến môi trường Supabase.");
-      return;
-    }
-
     const cleanEmail = email.trim();
     if (!cleanEmail) {
       setError("Vui lòng nhập địa chỉ email.");
@@ -63,8 +60,8 @@ export function AuthForm({
     }
 
     if (mode === "register") {
-      if (password.length < 6) {
-        setError("Mật khẩu cần tối thiểu 6 ký tự.");
+      if (password.length < 8) {
+        setError("Mật khẩu cần tối thiểu 8 ký tự.");
         return;
       }
       if (password !== confirmPassword) {
@@ -75,63 +72,14 @@ export function AuthForm({
 
     setLoading(true);
     try {
-      if (mode === "forgot") {
-        const redirectTo = `${window.location.origin}/auth/callback?next=/reset-password`;
-        const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-          cleanEmail,
-          { redirectTo }
-        );
-
-        if (resetError) {
-          setError(
-            resetError.message ||
-              "Không thể gửi email khôi phục mật khẩu lúc này. Vui lòng thử lại sau."
-          );
-          return;
-        }
-
-        setNotice(
-          `Đã gửi liên kết đặt lại mật khẩu tới ${cleanEmail}. Vui lòng kiểm tra cả hộp thư đến và thư mục Spam.`
-        );
-        return;
-      }
-
-      if (mode === "login") {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
-
-        if (signInError) {
-          setError("Email hoặc mật khẩu không đúng.");
-          return;
-        }
-
-        router.push(safeNext);
-        router.refresh();
-        return;
-      }
-
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-      });
-
-      if (signUpError) {
-        setError(signUpError.message || "Không thể tạo tài khoản. Vui lòng thử lại.");
-        return;
-      }
-
-      if (data.session) {
-        router.push(safeNext);
-        router.refresh();
+      const result = await submitAuthAction({ mode, email: cleanEmail, password });
+      if (result.error) {
+        setError(result.error);
+      } else if (result.sent) {
+        setNotice("Nếu email đã được đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra cả mục Spam.");
       } else {
-        setNotice(
-          "Đăng ký thành công! Vui lòng kiểm tra hộp thư email để xác nhận tài khoản trước khi đăng nhập."
-        );
-        setMode("login");
-        setPassword("");
-        setConfirmPassword("");
+        router.push(safeNext);
+        router.refresh();
       }
     } finally {
       setLoading(false);
@@ -145,6 +93,7 @@ export function AuthForm({
           <button
             type="button"
             onClick={() => switchMode("login")}
+            disabled={loading}
             className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
           >
             <ArrowLeft className="size-4" />
@@ -156,7 +105,7 @@ export function AuthForm({
               type="button"
               onClick={() => switchMode("login")}
               className={cn(
-                "inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-colors cursor-pointer",
+                "inline-flex items-center justify-center gap-1.5 min-h-11 rounded-lg py-2 text-sm font-medium transition-colors cursor-pointer",
                 mode === "login"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -168,6 +117,7 @@ export function AuthForm({
             <button
               type="button"
               onClick={() => switchMode("register")}
+              disabled={loading}
               className={cn(
                 "inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-colors cursor-pointer",
                 mode === "register"
@@ -210,7 +160,7 @@ export function AuthForm({
           )}
 
           {error && (
-            <Alert variant="destructive">
+            <Alert variant="destructive" role="alert">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
@@ -236,6 +186,7 @@ export function AuthForm({
                   <button
                     type="button"
                     onClick={() => switchMode("forgot")}
+                    disabled={loading}
                     className="text-xs font-medium text-primary hover:underline cursor-pointer"
                   >
                     Quên mật khẩu?
@@ -245,11 +196,11 @@ export function AuthForm({
               <PasswordInput
                 id="auth-password"
                 required
-                minLength={6}
+                minLength={mode === "register" ? 8 : undefined}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Tối thiểu 6 ký tự"
+                placeholder={mode === "register" ? "Tối thiểu 8 ký tự" : "Nhập mật khẩu"}
               />
             </div>
           )}
@@ -260,7 +211,7 @@ export function AuthForm({
               <PasswordInput
                 id="auth-confirm-password"
                 required
-                minLength={6}
+                minLength={mode === "register" ? 8 : undefined}
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -269,7 +220,7 @@ export function AuthForm({
             </div>
           )}
 
-          <Button type="submit" className="w-full active:scale-[0.97]" disabled={loading}>
+          <Button type="submit" className="h-11 w-full active:scale-[0.97]" disabled={loading}>
             {loading ? (
               <>
                 <Loader2 className="size-4 animate-spin" />

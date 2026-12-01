@@ -63,7 +63,7 @@ export const SITE_CONFIG = {
     {
       id: "ecommerce" as ServicePackage,
       name: "Web Bán Hàng & Đặt Đơn",
-      summary: "Catalog sản phẩm, lọc tìm kiếm, giỏ/đơn hàng, quản trị Supabase và deploy Vercel.",
+      summary: "Catalog sản phẩm, lọc tìm kiếm, giỏ/đơn hàng, quản trị Appwrite và deploy Vercel.",
       baseDays: 7,
       defaultBudget: "2 - 5 triệu",
     },
@@ -90,7 +90,7 @@ export const SITE_CONFIG = {
     },
   ],
   estimatorFeatures: [
-    { id: "auth", label: "Đăng nhập & Phân quyền (Supabase Auth)", extraDays: 2 },
+    { id: "auth", label: "Đăng nhập & Phân quyền (Appwrite Auth)", extraDays: 2 },
     { id: "database", label: "Cơ sở dữ liệu & Trang Admin CRUD", extraDays: 3 },
     { id: "analytics", label: "Bảng điều khiển & Thống kê số liệu", extraDays: 2 },
     { id: "seo", label: "Tối ưu SEO kỹ thuật & OpenGraph", extraDays: 1 },

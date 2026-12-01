@@ -36,7 +36,7 @@ export function SiteFooter() {
               Kho dự án web, tool tiện ích, chia sẻ AI skill & plugin miễn phí và dịch vụ làm web tối ưu 100% hạ tầng miễn phí.
             </p>
             <p className="text-xs text-muted-foreground">
-              Vận hành trên Vercel Hobby và Supabase Free
+              Vận hành trên Vercel Hobby và Appwrite Free
             </p>
           </div>
 

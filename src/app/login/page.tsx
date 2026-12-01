@@ -8,9 +8,9 @@ import { SiteHeader } from "@/components/site-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { safeRedirectPath } from "@/lib/supabase/auth";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { safeRedirectPath } from "@/lib/auth";
+import { isAppwriteConfigured } from "@/lib/appwrite/env";
+import { getCurrentUser } from "@/lib/appwrite/server";
 
 export const metadata: Metadata = {
   title: "Đăng nhập",
@@ -29,13 +29,13 @@ async function LoginContent({
       ? "Liên kết xác thực hoặc đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."
       : null;
 
-  if (!isSupabaseConfigured()) {
+  if (!isAppwriteConfigured()) {
     return (
       <div className="w-full max-w-xl space-y-4">
         <Alert>
-          <AlertTitle>Chưa cấu hình Supabase</AlertTitle>
+          <AlertTitle>Đăng nhập tạm thời chưa khả dụng</AlertTitle>
           <AlertDescription className="mt-1 text-xs">
-            Vui lòng gắn biến môi trường Supabase trong <code>.env.local</code> hoặc Vercel để kích hoạt đăng nhập.
+            Bạn có thể tiếp tục xem kho sản phẩm và tài nguyên miễn phí.
           </AlertDescription>
         </Alert>
         <Button asChild variant="outline">
@@ -45,15 +45,7 @@ async function LoginContent({
     );
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (supabase) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      redirect(nextPath);
-    }
-  }
+  if (await getCurrentUser()) redirect(nextPath);
 
   return <AuthForm nextPath={nextPath} initialError={initialError} />;
 }

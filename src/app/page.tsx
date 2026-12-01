@@ -1,161 +1,94 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CheckCircle2,
-  Globe,
-  Mail,
-  MessageCircle,
-  Puzzle,
-  Send,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Code2, ImageIcon, LayoutGrid, Package, Puzzle, Wrench } from "lucide-react";
 import { CatalogCard } from "@/components/catalog-card";
 import { CatalogGridSkeleton } from "@/components/catalog-skeleton";
 import { CopyCommandButton } from "@/components/copy-command-button";
 import { FreeDownloadButton } from "@/components/free-download-button";
-import { HeroVisualShowcase } from "@/components/hero-visual-showcase";
-import {
-  HeroEntrance,
-  MotionFadeIn,
-  ScrollStaggerGrid,
-} from "@/components/motion-primitives";
 import { ProjectEstimator } from "@/components/project-estimator";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getPublishedItems } from "@/lib/data/catalog";
-import { SITE_CONFIG } from "@/lib/site-config";
 
-const WORKFLOW_STEPS = [
-  {
-    step: "Bước 01",
-    title: "Chọn phạm vi & công nghệ",
-    desc: "Tùy chỉnh loại web và tính năng cần có để ước tính ngay lộ trình phù hợp.",
-  },
-  {
-    step: "Bước 02",
-    title: "Trao đổi & Chốt giải pháp",
-    desc: "Thống nhất giao diện, chức năng và tiến độ triển khai phù hợp nhu cầu thực tế.",
-  },
-  {
-    step: "Bước 03",
-    title: "Bàn giao & Deploy 0đ",
-    desc: "Nhận source code qua GitHub và cấu hình chạy miễn phí trên Vercel + Supabase.",
-  },
+const destinations = [
+  { href: "/marketplace", title: "Dự án & Tool", description: "Mã nguồn và công cụ có sẵn", icon: LayoutGrid },
+  { href: "/tools", title: "Tiện ích 0đ", description: "Nén và đổi kích thước ảnh", icon: ImageIcon },
+  { href: "/skills", title: "Skill & Plugin", description: "Tài nguyên AI miễn phí", icon: Puzzle },
+  { href: "/services", title: "Nhận làm Web", description: "Ước tính và gửi yêu cầu", icon: Wrench },
 ] as const;
 
-async function FeaturedProjectsSection() {
+const serviceSteps = [
+  { title: "Ước tính phạm vi", description: "Chọn loại website và các tính năng cần có." },
+  { title: "Chốt giải pháp", description: "Thống nhất giao diện, chức năng và tiến độ." },
+  { title: "Bàn giao mã nguồn", description: "Nhận mã qua GitHub và cấu hình triển khai." },
+] as const;
+
+async function FeaturedProjects() {
   const items = await getPublishedItems({ kinds: ["project", "tool"] });
-  const featured = items.slice(0, 3);
+
+  if (!items.length) {
+    return <p className="rounded-2xl border border-border bg-card p-6 text-muted-foreground">Kho đang cập nhật sản phẩm.</p>;
+  }
 
   return (
-    <ScrollStaggerGrid className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {featured.map((item) => (
-        <CatalogCard key={item.id} item={item} />
-      ))}
-    </ScrollStaggerGrid>
+    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {items.slice(0, 3).map((item) => <CatalogCard key={item.id} item={item} />)}
+    </div>
   );
 }
 
-async function FeaturedSkillsDirectory() {
+async function FeaturedSkills() {
   const skills = await getPublishedItems({ kinds: ["skill", "plugin"] });
-  const highlight = skills.find((s) => s.kind === "plugin") ?? skills[0];
-  const listItems = skills.filter((s) => s.id !== highlight?.id).slice(0, 4);
+  const highlight = skills.find((skill) => skill.kind === "plugin") ?? skills[0];
+
+  if (!highlight) {
+    return <p className="rounded-2xl border border-border bg-card p-6 text-muted-foreground">Kho đang cập nhật tài nguyên.</p>;
+  }
+
+  const otherSkills = skills.filter((skill) => skill.id !== highlight.id).slice(0, 3);
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="divide-y divide-border rounded-2xl border border-border bg-card lg:col-span-7">
-        {listItems.map((skill) => (
-          <div
-            key={skill.id}
-            className="flex flex-col justify-between gap-3 p-5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center"
-          >
-            <div className="space-y-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="text-xs font-medium shrink-0">
-                  {skill.kind === "plugin" ? "Plugin" : "Skill"}
-                </Badge>
-                <Link
-                  href={`/items/${skill.slug}`}
-                  className="truncate font-semibold text-foreground transition-colors hover:text-primary"
-                >
-                  {skill.title}
-                </Link>
-              </div>
-              <p className="text-sm text-muted-foreground line-clamp-1">{skill.tagline}</p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {skill.install_command && (
-                <CopyCommandButton text={skill.install_command} label="Copy lệnh" size="xs" />
-              )}
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/items/${skill.slug}`}>Chi tiết</Link>
-              </Button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {highlight && (
-        <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-xs lg:col-span-5">
-          <div className="relative aspect-video w-full border-b border-border bg-muted/30">
-            <Image
-              src="/images/hero-showcase.jpg"
-              alt={highlight.title}
-              fill
-              sizes="(max-width: 1024px) 100vw, 40vw"
-              className="object-cover"
-            />
-            <div className="absolute left-3 top-3">
-              <Badge className="gap-1.5 shadow-xs">
-                <Puzzle className="size-3.5" />
-                Gói nổi bật miễn phí
-              </Badge>
-            </div>
-          </div>
-
-          <div className="flex flex-1 flex-col justify-between p-6">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xl font-semibold tracking-tight text-foreground">
-                  {highlight.title}
-                </h3>
-                <span className="text-xs font-semibold tabular-nums text-primary shrink-0">
-                  {highlight.downloads_count} lượt tải
-                </span>
-              </div>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {highlight.description}
-              </p>
-              <ul className="space-y-1.5 pt-1 text-xs text-foreground">
-                {highlight.features.slice(0, 3).map((feat) => (
-                  <li key={feat} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 size-3.5 text-primary shrink-0" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border/70 pt-4">
-              <FreeDownloadButton
-                slug={highlight.slug}
-                initialCount={highlight.downloads_count}
-                downloadUrl={highlight.download_url}
-              />
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/items/${highlight.slug}`}>
-                  Xem tài liệu
-                  <ArrowUpRight className="size-3.5" />
-                </Link>
-              </Button>
-            </div>
-          </div>
+    <div className="grid gap-5 lg:grid-cols-5">
+      <article className="flex min-w-0 flex-col items-start rounded-2xl bg-accent p-5 sm:p-7 lg:col-span-2">
+        <Badge variant="secondary" className="bg-card text-accent-foreground">
+          {highlight.kind === "plugin" ? "Plugin nổi bật" : "Skill nổi bật"}
+        </Badge>
+        <h3 className="mt-4 text-xl font-bold tracking-tight">
+          <Link href={`/items/${highlight.slug}`} className="hover:text-primary">{highlight.title}</Link>
+        </h3>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{highlight.tagline}</p>
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
+          <FreeDownloadButton slug={highlight.slug} initialCount={highlight.downloads_count} downloadUrl={highlight.download_url} />
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/items/${highlight.slug}`}>Xem tài liệu</Link>
+          </Button>
         </div>
+      </article>
+
+      {otherSkills.length > 0 && (
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card lg:col-span-3">
+          {otherSkills.map((skill) => (
+            <li key={skill.id} className="flex flex-wrap items-center gap-3 p-4 sm:flex-nowrap sm:px-5">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                  {skill.kind === "plugin" ? <Puzzle className="size-4" aria-hidden /> : <Code2 className="size-4" aria-hidden />}
+                </span>
+                <div className="min-w-0">
+                  <Link href={`/items/${skill.slug}`} className="block font-semibold leading-snug hover:text-primary">
+                    {skill.title}
+                  </Link>
+                  <p className="mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground">{skill.tagline}</p>
+                </div>
+              </div>
+              {skill.install_command && (
+                <CopyCommandButton text={skill.install_command} label="Sao chép lệnh" size="xs" />
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -163,164 +96,115 @@ async function FeaturedSkillsDirectory() {
 
 export default function HomePage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background">
       <SiteHeader />
 
       <main className="flex-1">
-        {/* Hero Section */}
-        <section className="border-b border-border bg-card">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 pt-10 pb-14 sm:px-6 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-12 lg:py-16">
-            <HeroEntrance className="space-y-6 lg:col-span-5">
-              <span className="hero-stagger inline-flex items-center rounded-full border border-primary/20 bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
-                TP91tool Studio
-              </span>
-              <h1 className="hero-stagger text-4xl font-bold tracking-tight leading-[1.15] text-foreground sm:text-5xl">
-                Dự án Web, Tool và Kho Skill sẵn sàng triển khai
-              </h1>
-              <p className="hero-stagger max-w-md text-base leading-relaxed text-muted-foreground">
-                Mua dự án và tool hoàn chỉnh, tải skill miễn phí, hoặc đặt làm web theo yêu cầu.
-              </p>
-              <div className="hero-stagger flex flex-wrap items-center gap-3 pt-1">
-                <Button asChild size="lg" className="active:scale-[0.97]">
-                  <Link href="/services#request-form">
-                    Đặt làm Web
-                    <ArrowRight className="size-4" />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" size="lg" className="active:scale-[0.97]">
-                  <Link href="/marketplace">Khám phá Kho</Link>
-                </Button>
+        <section aria-labelledby="home-title" className="border-b border-border bg-card">
+          <div className="mx-auto max-w-7xl px-4 pt-5 pb-6 sm:px-6 sm:pt-8 lg:pt-10">
+            <div className="grid items-center gap-6 overflow-hidden rounded-3xl border border-primary/10 bg-[#edf3ff] p-6 sm:p-9 lg:grid-cols-[1fr_1.08fr] lg:gap-10 lg:p-10 xl:p-12">
+              <div className="min-w-0">
+                <h1 id="home-title" className="max-w-xl text-[clamp(2.05rem,4.65vw,3.85rem)] leading-[1.12] font-extrabold tracking-[-0.055em] text-foreground">
+                  Dự án web và tool <span className="block text-primary">sẵn sàng để dùng.</span>
+                </h1>
+                <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
+                  Khám phá mã nguồn và công cụ có sẵn, tải Skill AI miễn phí hoặc đặt làm website theo nhu cầu.
+                </p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <Button asChild size="lg" className="h-11 px-5">
+                    <Link href="/marketplace">Khám phá kho sản phẩm</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="lg" className="h-11 border-primary/15 bg-card px-5">
+                    <Link href="/services#request-form">Đặt làm Web</Link>
+                  </Button>
+                </div>
               </div>
-            </HeroEntrance>
 
-            <div className="lg:col-span-7">
-              <HeroVisualShowcase />
+              <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-white/65 bg-[#d9e5f8] shadow-[0_16px_38px_-22px_#214b92] lg:aspect-[16/10]">
+                <Image
+                  src="/images/hero-showcase.jpg"
+                  alt=""
+                  fill
+                  preload
+                  sizes="(min-width: 1280px) 576px, (min-width: 1024px) 49vw, calc(100vw - 96px)"
+                  className="object-cover"
+                />
+              </div>
             </div>
+
+            <nav aria-label="Khám phá TP91tool" className="mt-4 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+              {destinations.map(({ href, title, description, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="group flex min-w-0 items-center gap-3 bg-card p-3.5 transition-colors hover:bg-accent focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:p-4"
+                >
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                    <Icon className="size-[19px]" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold">{title}</span>
+                    <span className="block text-xs leading-relaxed text-muted-foreground">{description}</span>
+                  </span>
+                  <ArrowRight className="size-4 shrink-0 text-primary opacity-60 group-hover:opacity-100" aria-hidden />
+                </Link>
+              ))}
+            </nav>
           </div>
         </section>
 
-        {/* Section 1: Featured Projects & Tools */}
-        <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-          <MotionFadeIn className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="space-y-1.5">
-              <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Dự án & Tool nổi bật
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Source code sạch, vận hành ổn định trên hạ tầng miễn phí Vercel Hobby và Supabase Free.
-              </p>
+        <section aria-labelledby="featured-title" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="featured-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">Dự án & Tool nổi bật</h2>
+              <p className="mt-1.5 text-sm text-muted-foreground">Mẫu website, mã nguồn và tiện ích có thể dùng ngay.</p>
             </div>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/marketplace">
-                Xem toàn bộ kho
-                <ArrowUpRight className="size-4" />
-              </Link>
-            </Button>
-          </MotionFadeIn>
-
+            <Button asChild variant="outline"><Link href="/marketplace">Xem toàn bộ kho</Link></Button>
+          </div>
           <Suspense fallback={<CatalogGridSkeleton count={3} />}>
-            <FeaturedProjectsSection />
+            <FeaturedProjects />
           </Suspense>
         </section>
 
-        {/* Section 2: Free Skills & Plugins Directory */}
-        <section className="border-y border-border bg-card">
-          <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-            <MotionFadeIn className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div className="space-y-1.5">
-                <h2 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                  <Sparkles className="size-6 text-primary" />
-                  Kho Skill & Plugin miễn phí
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Sao chép lệnh cài đặt hoặc đọc nhanh hướng dẫn SKILL.md cho Antigravity và Claude Code.
-                </p>
+        <section aria-labelledby="skills-title" className="border-y border-border bg-card">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 id="skills-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">Kho Skill & Plugin miễn phí</h2>
+                <p className="mt-1.5 text-sm text-muted-foreground">Đọc hướng dẫn và sao chép lệnh cài đặt cho công cụ AI bạn dùng.</p>
               </div>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/skills">
-                  Tất cả Skill & Plugin
-                  <ArrowUpRight className="size-4" />
-                </Link>
-              </Button>
-            </MotionFadeIn>
-
+              <Button asChild variant="outline"><Link href="/skills">Tất cả Skill & Plugin</Link></Button>
+            </div>
             <Suspense fallback={<CatalogGridSkeleton count={2} />}>
-              <FeaturedSkillsDirectory />
+              <FeaturedSkills />
             </Suspense>
           </div>
         </section>
 
-        {/* Section 3: Custom Web Service + 3 Steps + Scope Estimator */}
-        <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-          <MotionFadeIn className="mb-10 space-y-2">
-            <span className="inline-flex items-center rounded-full border border-primary/20 bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
-              Nhận làm Web theo yêu cầu
-            </span>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Ước tính phạm vi & lộ trình trước khi đặt
-            </h2>
-            <p className="max-w-2xl text-sm text-muted-foreground">
-              Tự chọn loại web và tính năng bên dưới để xem stack 100% miễn phí vận hành, thời gian bàn giao và mức ngân sách gợi ý.
-            </p>
-          </MotionFadeIn>
-
-          <ScrollStaggerGrid className="mb-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-            {WORKFLOW_STEPS.map((item) => (
-              <div
-                key={item.step}
-                className="stagger-card rounded-2xl border border-border bg-card p-5"
-              >
-                <div className="text-xs font-semibold text-primary">{item.step}</div>
-                <h3 className="mt-1.5 text-base font-semibold text-foreground">{item.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{item.desc}</p>
-              </div>
-            ))}
-          </ScrollStaggerGrid>
-
-          <ProjectEstimator />
-        </section>
-
-        {/* Section 4: Direct Contact Strip */}
-        <section className="border-t border-border bg-card">
-          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-            <div className="mb-6">
-              <h2 className="text-xl font-bold tracking-tight text-foreground">
-                Kênh hỗ trợ & nhận đơn trực tiếp
-              </h2>
+        <section aria-labelledby="service-title" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mb-6 grid gap-6 rounded-2xl bg-[#14274d] px-5 py-7 text-white sm:p-9 lg:grid-cols-[1fr_0.95fr] lg:gap-14">
+            <div>
+              <h2 id="service-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">Nhận làm Web theo yêu cầu</h2>
+              <p className="mt-3 max-w-md text-base leading-relaxed text-blue-100">
+                Dùng bộ ước tính bên dưới để chọn chức năng, xem thời gian bàn giao và ngân sách tham khảo.
+              </p>
+              <Button asChild size="lg" className="mt-5 h-11 bg-white text-[#14274d] hover:bg-blue-100">
+                <Link href="/services#request-form">Gửi yêu cầu làm web</Link>
+              </Button>
             </div>
-            <ScrollStaggerGrid className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-              {SITE_CONFIG.contacts.map((c) => {
-                const Icon =
-                  c.channel === "zalo"
-                    ? MessageCircle
-                    : c.channel === "telegram"
-                      ? Send
-                      : c.channel === "facebook"
-                        ? Globe
-                        : Mail;
-                return (
-                  <a
-                    key={c.channel}
-                    href={c.href}
-                    target={c.channel === "email" ? undefined : "_blank"}
-                    rel={c.channel === "email" ? undefined : "noopener noreferrer"}
-                    className="stagger-card group flex items-center justify-between rounded-2xl border border-border bg-background p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-accent/40 hover:shadow-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                        <Icon className="size-4 text-primary shrink-0" />
-                        {c.label}
-                      </div>
-                      <p className="mt-1 truncate text-xs text-muted-foreground">
-                        {c.value}
-                      </p>
-                    </div>
-                    <ArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary shrink-0" />
-                  </a>
-                );
-              })}
-            </ScrollStaggerGrid>
+            <ol className="divide-y divide-white/20 border-t border-white/20 lg:border-t-0">
+              {serviceSteps.map((step) => (
+                <li key={step.title} className="flex items-start gap-3 py-3">
+                  <Package className="mt-1 size-4 shrink-0 text-blue-200" aria-hidden />
+                  <div>
+                    <h3 className="text-sm font-semibold">{step.title}</h3>
+                    <p className="mt-1 text-sm text-blue-100">{step.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
+          <ProjectEstimator />
         </section>
       </main>
 

@@ -49,13 +49,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ADMIN_PERMISSION_OPTIONS } from "@/lib/catalog-taxonomy";
-import { isSuperAdminEmail } from "@/lib/supabase/auth";
+import { isSuperAdminEmail } from "@/lib/auth";
 import type { AdminAccountRecord, AdminPermission } from "@/lib/types";
 
 interface AdminTeamPanelProps {
   accounts: AdminAccountRecord[];
   migrationReady: boolean;
-  hasServiceRoleKey: boolean;
 }
 
 const PERM_LABEL_MAP: Record<AdminPermission, string> = {
@@ -67,7 +66,6 @@ const PERM_LABEL_MAP: Record<AdminPermission, string> = {
 export function AdminTeamPanel({
   accounts,
   migrationReady,
-  hasServiceRoleKey,
 }: AdminTeamPanelProps) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -176,10 +174,10 @@ export function AdminTeamPanel({
       {!migrationReady && (
         <Alert variant="destructive">
           <ShieldAlert className="size-4" />
-          <AlertTitle>Chưa kích hoạt bảng phân quyền Admin trên Supabase</AlertTitle>
+          <AlertTitle>Chưa kích hoạt bảng phân quyền Admin trên Appwrite</AlertTitle>
           <AlertDescription className="mt-1 text-xs leading-relaxed">
-            Vui lòng mở Supabase SQL Editor của project <code>WebTP91tool</code> và chạy file{" "}
-            <code>supabase/migrations/002_taxonomy_and_admin_rbac.sql</code> để bật lưu trữ danh sách Admin con và RLS bảo vệ Super Admin.
+            Vui lòng mở Appwrite SQL Editor của project <code>WebTP91tool</code> và chạy file{" "}
+            cấu hình bảng quản trị trên Appwrite.
           </AlertDescription>
         </Alert>
       )}
@@ -348,26 +346,15 @@ export function AdminTeamPanel({
             {!editingAccount && (
               <div className="space-y-1.5">
                 <Label htmlFor="subadmin-password">
-                  Mật khẩu đăng nhập{" "}
-                  {hasServiceRoleKey ? "(nếu tạo tài khoản mới)" : "(để trống nếu đã đăng ký ở /login)"}
+                  Mật khẩu đăng nhập (nếu tạo tài khoản mới)
                 </Label>
                 <PasswordInput
                   id="subadmin-password"
-                  minLength={6}
-                  disabled={!hasServiceRoleKey}
+                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={
-                    hasServiceRoleKey
-                      ? "Để trống nếu email đã đăng ký sẵn"
-                      : "Cần SUPABASE_SERVICE_ROLE_KEY để tạo mật khẩu từ đây"
-                  }
+                  placeholder="Để trống nếu email đã đăng ký sẵn"
                 />
-                {!hasServiceRoleKey && (
-                  <p className="text-xs text-muted-foreground">
-                    Người được cấp quyền tự đăng ký tài khoản tại <code>/login</code>, sau đó bạn nhập email vào đây để kích hoạt quyền Admin tương ứng.
-                  </p>
-                )}
               </div>
             )}
 

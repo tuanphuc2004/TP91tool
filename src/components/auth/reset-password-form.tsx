@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, KeyRound, Loader2 } from "lucide-react";
@@ -15,53 +15,22 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
-import { isAdminUser } from "@/lib/supabase/auth";
-import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { resetPasswordAction } from "@/app/actions/auth";
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ userId, secret }: { userId?: string; secret?: string }) {
   const router = useRouter();
-  const [supabase] = useState(() => createBrowserSupabaseClient());
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [checkingSession, setCheckingSession] = useState(() => Boolean(supabase));
-  const [hasSession, setHasSession] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-
-  useEffect(() => {
-    if (!supabase) return;
-
-    let active = true;
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setHasSession(Boolean(data.session));
-      setCheckingSession(false);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
-      if (event === "PASSWORD_RECOVERY" || session) {
-        setHasSession(Boolean(session));
-        setCheckingSession(false);
-      }
-    });
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, [supabase]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (password.length < 6) {
-      setError("Mật khẩu mới cần tối thiểu 6 ký tự.");
+    if (password.length < 8) {
+      setError("Mật khẩu mới cần tối thiểu 8 ký tự.");
       return;
     }
     if (password !== confirmPassword) {
@@ -69,25 +38,15 @@ export function ResetPasswordForm() {
       return;
     }
 
-    if (!supabase) {
-      setError("Hệ thống chưa cấu hình biến môi trường Supabase.");
-      return;
-    }
-
     setLoading(true);
     try {
-      const { data, error: updateError } = await supabase.auth.updateUser({
-        password,
-      });
-
-      if (updateError) {
-        setError(updateError.message || "Không thể cập nhật mật khẩu. Vui lòng thử lại.");
+      const result = await resetPasswordAction({ userId, secret, password });
+      if (result.error) {
+        setError(result.error);
         return;
       }
-
       setSuccess(true);
-      const target = isAdminUser(data.user) ? "/admin" : "/";
-      router.push(target);
+      router.push("/login");
       router.refresh();
     } finally {
       setLoading(false);
@@ -106,12 +65,7 @@ export function ResetPasswordForm() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {checkingSession ? (
-          <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-primary" />
-            Đang xác thực phiên khôi phục...
-          </div>
-        ) : !hasSession ? (
+        {!userId || !secret ? (
           <div className="space-y-4">
             <Alert variant="destructive">
               <AlertTitle>Liên kết không hợp lệ hoặc đã hết hạn</AlertTitle>
@@ -144,11 +98,11 @@ export function ResetPasswordForm() {
               <PasswordInput
                 id="reset-password"
                 required
-                minLength={6}
+                minLength={8}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Tối thiểu 6 ký tự"
+                placeholder="Tối thiểu 8 ký tự"
               />
             </div>
 
@@ -157,7 +111,7 @@ export function ResetPasswordForm() {
               <PasswordInput
                 id="reset-confirm-password"
                 required
-                minLength={6}
+                minLength={8}
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

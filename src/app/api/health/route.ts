@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isAppwriteConfigured } from "@/lib/appwrite/env";
 
 export async function GET() {
   return NextResponse.json({
     status: "ok",
     app: "TP91tool",
-    supabaseConfigured: isSupabaseConfigured(),
+    appwriteConfigured: isAppwriteConfigured(),
   });
 }

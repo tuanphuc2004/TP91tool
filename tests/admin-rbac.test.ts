@@ -10,7 +10,7 @@ import {
   canManageTargetAdmin,
   hasAdminPermission,
   isSuperAdminEmail,
-} from "@/lib/supabase/auth";
+} from "@/lib/auth";
 import { adminUpsertSubAdminSchema } from "@/lib/validators";
 
 describe("catalog taxonomy & AI platforms", () => {
