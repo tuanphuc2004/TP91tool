@@ -1,6 +1,6 @@
 import type { AdminActor, AdminPermission } from "./types";
 
-export const SUPER_ADMIN_EMAIL = "admin@tp91tool.com";
+export const SUPER_ADMIN_EMAIL = "hoangphuc9102004@gmail.com";
 
 export function normalizeEmail(email: string | null | undefined): string {
   return (email ?? "").trim().toLowerCase();
