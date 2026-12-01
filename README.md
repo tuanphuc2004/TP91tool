@@ -14,7 +14,7 @@ Website bán dự án web và công cụ, chia sẻ AI skill và plugin, nhận 
 1. Tạo project Appwrite Cloud. Thêm Web Platform cho `localhost` và tên miền Vercel chính thức để dùng liên kết xác minh và khôi phục tài khoản.
 2. Dùng khóa thiết lập tạm có các scope `databases.read`, `databases.write`, `tables.read`, `tables.write`, `buckets.read`, `buckets.write`. Đặt các biến `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID` và khóa tạm vào môi trường của lệnh `node scripts/setup-appwrite.mjs`.
 3. Tạo khóa runtime với `rows.read`, `rows.write`, `sessions.write`, `users.write` và `files.write`. Tạo `.env.local` theo `.env.example` và thêm biến tương ứng vào Vercel. Đặt `APP_URL` trên Vercel thành origin production.
-4. Để cấp quyền Super Admin, tạo hoặc nhập tài khoản của chủ dự án trong Appwrite Auth, rồi thêm bản ghi `admin_accounts` có email trùng tài khoản, `user_id` bằng ID tài khoản Auth, `role` là `super_admin` và `is_active` là `true`. Quyền của Admin con được cập nhật từ trang quản trị.
+4. Để cấp quyền Super Admin, tạo và xác minh email `admin@tp91tool.com` trong Appwrite Auth, rồi thêm bản ghi `admin_accounts` có email trùng tài khoản, `user_id` bằng ID tài khoản Auth, `role` là `super_admin` và `is_active` là `true`. Quyền của Admin con được cập nhật từ trang quản trị.
 5. Nếu di chuyển từ Supabase, chạy [truy vấn xuất dữ liệu](scripts/export-supabase.sql) trên nguồn hoặc bản khôi phục cục bộ và lưu kết quả JSON bên ngoài repository. Giải nén bản sao Storage, rồi chạy `node scripts/import-appwrite.mjs <export.json> <thư mục catalog-banners>` bằng khóa di chuyển tạm có thêm `users.read` và `files.read`. Xác minh số lượng bản ghi, ảnh và quyền đăng nhập trước khi chuyển production.
 
 ## Chạy local và kiểm tra

@@ -10,6 +10,7 @@ import {
   canManageTargetAdmin,
   hasAdminPermission,
   isSuperAdminEmail,
+  isAuthorizedSuperAdmin,
 } from "@/lib/auth";
 import { adminUpsertSubAdminSchema } from "@/lib/validators";
 
@@ -42,8 +43,17 @@ describe("catalog taxonomy & AI platforms", () => {
 describe("Super Admin protection & scoped RBAC", () => {
   it("identifies canonical Super Admin email case-insensitively", () => {
     expect(isSuperAdminEmail(SUPER_ADMIN_EMAIL)).toBe(true);
-    expect(isSuperAdminEmail("HOANGPHUC9102004@gmail.com")).toBe(true);
+    expect(isSuperAdminEmail(SUPER_ADMIN_EMAIL.toUpperCase())).toBe(true);
     expect(isSuperAdminEmail("subadmin@example.com")).toBe(false);
+  });
+
+  it("requires the configured email, verified ownership, and the exact Appwrite user ID", () => {
+    const admin = { $id: "owner-id", email: SUPER_ADMIN_EMAIL, emailVerification: true };
+    expect(isAuthorizedSuperAdmin("owner-id", admin)).toBe(true);
+    expect(isAuthorizedSuperAdmin(null, admin)).toBe(false);
+    expect(isAuthorizedSuperAdmin("another-user", admin)).toBe(false);
+    expect(isAuthorizedSuperAdmin("owner-id", { ...admin, emailVerification: false })).toBe(false);
+    expect(isAuthorizedSuperAdmin("owner-id", { ...admin, email: "other@example.com" })).toBe(false);
   });
 
   it("blocks any account including super admin from deleting or downgrading Super Admin target", () => {

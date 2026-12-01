@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { Query } from "node-appwrite";
 import type { Models } from "node-appwrite";
-import { hasAdminPermission, normalizeEmail } from "../auth";
+import { hasAdminPermission, isAuthorizedSuperAdmin, normalizeEmail } from "../auth";
 import { DATABASE_ID, isAppwriteConfigured } from "./env";
 import { getCurrentUser, getTables, toRecord } from "./server";
 import type { AdminAccountRecord, AdminActor, AdminPermission } from "../types";
@@ -23,9 +23,11 @@ export const getCurrentAdminActor = cache(async (): Promise<AdminActor | null> =
     if (!rows[0]) return null;
     const record = toRecord<AdminAccountRecord>(rows[0]);
     const isSuperAdmin = record.role === "super_admin";
-    const matchesAccount = record.user_id
-      ? record.user_id === user.$id
-      : !isSuperAdmin && user.emailVerification;
+    const matchesAccount = isSuperAdmin
+      ? isAuthorizedSuperAdmin(record.user_id, user)
+      : record.user_id
+        ? record.user_id === user.$id
+        : user.emailVerification;
     const permissions = record.permissions.filter((value) => ADMIN_PERMISSIONS.includes(value));
     if (!record.is_active || !matchesAccount || (!isSuperAdmin && !permissions.length)) return null;
     return {

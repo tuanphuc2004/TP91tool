@@ -1,6 +1,6 @@
 import type { AdminActor, AdminPermission } from "./types";
 
-export const SUPER_ADMIN_EMAIL = "hoangphuc9102004@gmail.com";
+export const SUPER_ADMIN_EMAIL = "admin@tp91tool.com";
 
 export function normalizeEmail(email: string | null | undefined): string {
   return (email ?? "").trim().toLowerCase();
@@ -8,6 +8,13 @@ export function normalizeEmail(email: string | null | undefined): string {
 
 export function isSuperAdminEmail(email: string | null | undefined): boolean {
   return normalizeEmail(email) === SUPER_ADMIN_EMAIL;
+}
+
+export function isAuthorizedSuperAdmin(
+  accountUserId: string | null,
+  user: { $id: string; email: string; emailVerification: boolean }
+): boolean {
+  return accountUserId === user.$id && user.emailVerification && isSuperAdminEmail(user.email);
 }
 
 export function canManageTargetAdmin(
